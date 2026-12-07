@@ -1,7 +1,6 @@
 # REPRO.md — TUF-E Reproduction Package
 
 **Status: reproduction materials published. Independent reproduction: not yet done (0 independent reproducers as of [DATE]).**
-**Pinned version:** commit `[COMMIT_HASH]` · tag `[TAG]` — always reproduce against this, never against `main`.
 
 This file says exactly what can be reproduced, how to tell whether a run passed, and what each item does and does not count as evidence for.
 
@@ -39,7 +38,6 @@ This file says exactly what can be reproduced, how to tell whether a run passed,
 ```bash
 git clone https://github.com/LindaLiu2013/neuroforge-lab
 cd neuroforge-lab
-git checkout [COMMIT_HASH]
 python repro/primitive_algebra_run1.py
 sha256sum repro/primitive_algebra_run1.txt
 ```
