@@ -17,6 +17,8 @@ TUF-E (Thermodynamic Universal Framework for Emergence) is not another reinforce
 > - "Phase transitions" counted in earlier notes are **Betti-number churn**, not validated topological reorganization.
 >
 > We are keeping this text public rather than quietly editing it away. See [Known limitations](#known-limitations--what-v11-must-show) and the pre-registered `v1.1` experiment that must make a state-dependent pivot learner beat *all* of: random, no-op, best-fixed-action, and a state-blind bandit — reported together, honestly, even if it loses.
+>
+> **Update (2026-12-07): v1.1 has run, and it lost.** Verdict **H-NOADV**: the state-dependent learner beat the best fixed action by 0.031, short of the pre-registered 0.10 margin. Numbers in [Known limitations](#known-limitations--what-v11-must-show).
 
 ## Sister project — TUF organism overlay (design line)
 
@@ -129,6 +131,25 @@ The released `v1.0` numbers were reported as viability rates **without baselines
 | NK | 0.966 | 0.981 | 0.986 | 0.969 |
 
 Read plainly: on Arithmetic the agent is *below* a fixed action; on Ising it is *below* random; on NK everything passes so the number is meaningless. **None of these demonstrate that pivot-based learning works.** That is the gap `v1.1` is pre-registered to close: one domain where a *state-dependent* pivot learner beats random, no-op, best-fixed-action, **and** a state-blind bandit, with all five numbers reported together.
+
+### v1.1 result: H-NOADV (2026-12-07)
+
+Pre-registration `poc/preregister/v11_state_dependent_pivot.yaml`, script `poc/v11_state_dependent_pivot.py`, results `poc/v11_results.json`. Task: `ArithmeticObservableDomain` (target observable), 5 seeds × 20,000 cycles.
+
+| Arm | Viability (mean over 5 seeds) |
+|---|---|
+| A0 random | 0.136 |
+| A1 no-op | 0.017 |
+| A2 best fixed action (state-blind ceiling) | 0.336 |
+| A3 shipped bandit (v1.0 engine) | 0.315 |
+| A4 state-dependent pivots | 0.367 ± 0.024 |
+
+- **P-HEADROOM: pass** (0.665). The task can separate a state-conditional learner from a bandit.
+- **P-BANDIT-CEILING: fail.** A4 − A2 = 0.031 < 0.10. **P-ALL-BASELINES: fail.**
+- **P-EXCESS: pass** (0.864). When the state-addressed memory fires it is viable 100% of the time, but it fires on only ~22% of cycles. The shortfall is coverage, not accuracy.
+- Deviation, flagged: the pre-registration names a `frozen_random` control for the OC-9 background rate; the script used A0 random instead.
+
+The verdict stands and is not re-tuned. A follow-up with new mechanisms named in advance is drafted in `poc/preregister/v11b_credit_scorer_calibration.yaml` (not yet run).
 
 Other engineering corrections folded into this release cycle: the report key is `report['viability_rate']` (a flat float) — not `report['viability']['rate']` as an earlier release note showed; `pyproject.toml` status is now `2 - Pre-Alpha` (it previously and incorrectly claimed `4 - Beta`).
 

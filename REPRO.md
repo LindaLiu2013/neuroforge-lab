@@ -25,7 +25,7 @@ This file says exactly what can be reproduced, how to tell whether a run passed,
 | A2 | Hexagram complement (错) + reversal (综) generate a group of order 4 with 20 orbits on 64 configurations | Theorem | ✅ Verified | Script prints `order 4; orbits on 64: 20` | Any other order/orbit count |
 | A2-retracted | ~~"flip/invert closes to a 12-element group, 16 orbits"~~ | — | ❌ **Retracted** (v2.0 error) | — | The 12 comes from adding the nuclear map (互), which is non-invertible; the result is a monoid, not a group |
 | A3 | Attested bases 10/12/20/60 are optima of a channel-cost objective | Conjecture | ⚠️ **Not supported** | A computed objective that ranks 10/12/20/60 above non-attested bases (6, 8, 18, 24, 36, 48, 72) | The current "no smaller base has more divisors" test is passed by 15 of 71 bases and does not discriminate |
-| C1 | Agents acting through low-bandwidth lossy channels converge on a reflex/skill/deliberation stack | Core conjecture | ⏳ Untested | v1.1 criteria (§5) | v1.1 learner fails to beat any one baseline |
+| C1 | Agents acting through low-bandwidth lossy channels converge on a reflex/skill/deliberation stack | Core conjecture | ❌ Not supported by its first test (v1.1: H-NOADV, §5) | v1.1 criteria (§5) | v1.1 learner fails to beat any one baseline |
 
 **Rule:** Only rows marked ✅ may be called "reproducible evidence," and only for the claim in that row.
 
@@ -37,7 +37,7 @@ This file says exactly what can be reproduced, how to tell whether a run passed,
 **Runtime:** < 5 seconds on any laptop.
 
 ```bash
-git clone https://github.com/indaLiu2013/neuroforge-lab
+git clone https://github.com/LindaLiu2013/neuroforge-lab
 cd neuroforge-lab
 git checkout [COMMIT_HASH]
 python repro/primitive_algebra_run1.py
@@ -82,7 +82,21 @@ If you run it, record and share: model name + version, date, API or UI, sampling
 The conjecture stands or falls here. Criteria (fixed before running):
 - One domain where a **state-dependent** pivot learner beats **all four** baselines: random, no-op, best-fixed-action, state-blind bandit.
 - All five numbers reported together, with seeds and run count, win or lose.
-- Pre-registration: `[LINK]` · Results: `[pending]`
+- Pre-registration: `poc/preregister/v11_state_dependent_pivot.yaml` · Script: `poc/v11_state_dependent_pivot.py` · Results: `poc/v11_results.json`
+
+**Result (5 seeds × 20,000 cycles): H-NOADV.** The learner did not pass.
+
+| Arm | Viability (mean over 5 seeds) |
+|---|---|
+| A0 random | 0.136 |
+| A1 no-op | 0.017 |
+| A2 best fixed action (state-blind ceiling) | 0.336 |
+| A3 shipped bandit (v1.0 engine) | 0.315 |
+| A4 state-dependent pivots | 0.367 ± 0.024 |
+
+P-HEADROOM pass (0.665) · P-BANDIT-CEILING **fail** (A4 − A2 = 0.031 < 0.10) · P-ALL-BASELINES **fail** · P-EXCESS pass (0.864). Flagged deviation: the OC-9 background rate used A0 random rather than the pre-registered `frozen_random` control.
+
+Next test (drafted, not run): `poc/preregister/v11b_credit_scorer_calibration.yaml`.
 
 ---
 
@@ -92,6 +106,7 @@ The conjecture stands or falls here. Criteria (fixed before running):
 - **v2.0 one-pager:** "bases are local optima of the same cost function" — no cost function computed; criterion non-discriminating (A3).
 - **v2.0 Run1 script:** hard-coded output path crashed on any other machine; fixed.
 - **v1.0 engine:** does not beat simple baselines on Arithmetic, Ising, or NK (see README).
+- **v1.1:** H-NOADV. The state-dependent learner beat the best fixed action by 0.031, below the pre-registered 0.10 margin (§5).
 
 ## 7. Independent reproducers
 

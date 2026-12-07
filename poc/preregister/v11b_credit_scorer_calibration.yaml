@@ -1,0 +1,150 @@
+# PRE-REGISTRATION — v1.1b: credit-assignment fixes, a generalizing option scorer, and calibration
+# DRAFT 2026-12-07. Becomes binding only when COMMITTED, BEFORE any v1.1b agent run (anti-HARKing, R1).
+# Do not edit after running. Implementation must cite this file's commit id in its docstring.
+#
+# ========================= WHY THIS STUDY =========================
+# v1.1 (poc/preregister/v11_state_dependent_pivot.yaml, results poc/v11_results.json) returned H-NOADV:
+#   A4 state-dependent 0.367 ± 0.024 vs A2 best-fixed 0.336 (margin 0.031 < ADV_MARGIN 0.10),
+#   A3 shipped bandit 0.315, A0 random 0.136, A1 no-op 0.017. P-HEADROOM PASS (0.665), P-EXCESS PASS.
+# The v1.1 verdict STANDS. v1.1b does not re-judge it and does not re-tune v1.1 (K-NO-TUNE-TO-WIN).
+# It tests three NEW mechanisms, each named in advance, against the SAME five baselines.
+#
+# Diagnosis carried in from v1.1 (read from the json and tufe/engine.py, 2026-12-07 review):
+#   D1 COVERAGE, NOT ACCURACY. A4's exact-address memory fired on 4,377-5,201 of 20,000 cycles (~22%)
+#      and was viable on 100% of fires. The state key is the full (a, b, target) tuple (1,082 distinct
+#      states) and a fire needs n >= 3 tries with >= 50% viable, so most states never qualify.
+#   D2 PIVOT OUTPUT IS NOT THE ACTION'S EFFECT. In run_cycle, out_b comes from observe() after act();
+#      ArithmeticObservableDomain.act() calls self._gen() before returning, so out_b is the bucket of the
+#      NEXT RANDOM TASK. Every triplet is (this task, action, unrelated next task).
+#   D3 STATE-BLIND REINFORCEMENT. The "reinforce confirmed pivots used this cycle" loop reinforces every
+#      confirmed pivot whose action id matches, whether or not its input bucket matched the current
+#      observation. Credit spreads across states, which pushes the state machinery back toward a bandit.
+#   D4 v1.1 DEVIATION (flag, don't delete): the v1.1 prereg names a frozen_random control as the OC-9
+#      background rho; the v1.1 script used A0 random as rho instead. v1.1b runs the frozen_random arm.
+#
+# Sources of the ideas (design-time borrowing is allowed; K-HUMAN-DOOR applies only at run time):
+#   - D2/D3 fixes: the GGA 0.388 notebook's "input feedback credited to the right command" fix.
+#   - Scorer: OpenJev-4B (shared decision head scoring P(outcome | state, option) over a request-defined
+#     option set; 10% uniform exploration; binary-outcome training). No LLM is used here.
+#   - Calibration: JevBench reports Accuracy and Brier together, split by difficulty.
+#
+# ========================= TASK (unchanged) =========================
+# ArithmeticObservableDomain exactly as in poc/v11_state_dependent_pivot.py (op_pool add/sub/mul, a,b in
+# 1..19, target observable). Observers unchanged: magnitude(a), symbolic(a), targetmag(target).
+# NOTE: no observer reads operand b. The scorer therefore sees 134 bucket states, not 1,082 full states.
+#
+# TASK-DESIGN CHECKS (computed BEFORE any agent runs; oracle = diagnostic only, never an agent):
+#   P-HEADROOM        full-state headroom >= HEADROOM_MIN (v1.1 value 0.665; recompute on the new seeds).
+#   P-HEADROOM-BUCKET headroom over the 3-observer BUCKET tuple >= HEADROOM_MIN. This is the most a
+#                     bucket-level learner can gain over the best fixed action. Design-time measurement
+#                     (2026-12-07, 100k tasks): seed 42 = 0.5596, seed 100 = 0.5593 (bucket oracle 0.894,
+#                     best fixed 0.335). If it fails on the run seeds, the S arms are VOID (K-DISCRIMINATES);
+#                     do not change observers inside this study (that would be v1.1c).
+#
+# ========================= ENGINE CHANGES (all default OFF) =========================
+# Added to TUFEAgent as constructor flags. With every flag off, the engine must be bit-identical to v1.0.
+#   fix_effect (D2):  DomainSpec gains an optional hook effect_observation(result) -> raw obs of the
+#                     action's own effect. ArithmeticObservableDomain returns [result, b, target], where
+#                     result = op(a, b) of THIS task (inf/None -> 0 for discretization). If the hook is absent,
+#                     fall back to v1.0 behavior. Viability is still judged exactly as in v1.0.
+#   fix_reinforce (D3): reinforce a confirmed pivot only if its action == action_id AND its input bucket
+#                     equals the current bucket of the observer that proposed it.
+#   scorer:           replaces the exact-address stage of choose_action (same position, same gate):
+#                     online logistic model P(viable | x, a) = sigmoid(w . phi(x, a)),
+#                     phi = one-hot over (observer, bucket, action) triples (3 x 16 x 8 = 384) + per-action bias.
+#                     Trained on every cycle's (x, chosen a, viable) by log-loss SGD.
+#                     FROZEN: LR = 0.05, L2 = 1e-4, w init 0. Fire rule copied from v1.1's exact stage, NOT
+#                     tuned: if max_a P >= 0.5, fire argmax with prob 0.8; otherwise fall through to the pivot
+#                     path. Ties -> lowest action id. Uses only the agent's own observer buckets and its own
+#                     viable/non-viable history (K-HUMAN-DOOR).
+#
+# ========================= ARMS (one table, same seeds, same task stream) =========================
+# Baselines (as v1.1):
+#   A0 random | A1 no-op (id) | A2 best-fixed (post-hoc max over 8 fixed actions = state-blind ceiling)
+#   A3 bandit (shipped)       : TUFEAgent(exact_addressing=False), all new flags off
+#   A4 state-dependent (v1.1) : TUFEAgent(exact_addressing=True),  all new flags off
+# New arms:
+#   B1 A4 + fix_effect
+#   B2 A4 + fix_reinforce
+#   B3 A4 + fix_effect + fix_reinforce
+#   S1 B3 with the exact stage replaced by the scorer          <- MAIN ARM (pinned before running)
+#   C-SCORER-ONLY : the scorer alone, no pivots: argmax P with 10% uniform exploration (OpenJev's rate).
+#                   Separates "the scorer works" from "TUF-E pivots work".
+#   C-FROZEN-RANDOM : address table / scorer replaced by a fixed random state->action map (no learning);
+#                   supplies OC-9 background rho (restores the v1.1 prereg control, see D4).
+#
+# seeds:  MAIN   [100..109] (10 fresh seeds, never run before)
+#         ANCHOR [42..46]   (A3 and A4 only, regression check)
+# cycles: 20000 per arm per seed.
+#
+# ========================= REGRESSION (K-REGRESSION) =========================
+# R-ANCHOR: A3 and A4 on seeds 42..46 must reproduce poc/v11_results.json per seed, field by field
+#   (viability_rate, confirmed_pivots, feasible_volume, exact_fires, fire_viable_rate). Comparison key =
+#   (seed, arm, every flag). Any mismatch -> STOP, fix the code, do not report v1.1b.
+#
+# ========================= INSTRUMENTS (read-only, never on the decision path) =========================
+# I-BRIER: for every cycle where a component makes a probability claim about the chosen action, log
+#   (p, viable). Components: A4/B* exact stage p = v/n; confirmed-pivot path p = clip(strength, 0, 1);
+#   S1/C-SCORER-ONLY p = scorer P. Report Brier, Brier of the constant base-rate predictor for the same
+#   cycles, Brier skill score BSS = 1 - Brier/Brier_base, and a 10-bin reliability table.
+# I-BAND: report viability and Brier separately for UNIQUE states (exactly one op in the pool hits the
+#   target) and SHARED states (two or more do), like JevBench's difficulty split.
+# I-COVERAGE: fraction of cycles on which the exact stage / scorer fired, and the viable rate on fires.
+#
+# ========================= PREDICTIONS =========================
+# P-BANDIT-CEILING (core): S1 - A2 >= ADV_MARGIN (mean over MAIN seeds).
+# P-ALL-BASELINES: S1 beats A0, A1, A2, A3 and A4 each by >= ADV_MARGIN.
+# P-PIVOTS-ADD: S1 - C-SCORER-ONLY >= ADV_MARGIN/2 (= 0.05). Do TUF-E's pivots add anything to the scorer?
+# P-EXCESS (OC-9): S1 fire-viable rate - C-FROZEN-RANDOM rho >= EXCESS_MARGIN.
+# P-CALIBRATED: S1 scorer BSS >= BSS_MIN.
+# P-FIX (secondary, mechanism): B3 > A4 by >= ADV_MARGIN/2. Reported whatever S1 does.
+# P-COVERAGE (secondary, mechanism): S1 fire rate > A4 fire rate (A4 was ~0.22 in v1.1).
+#
+# ========================= JUDGMENTS (decided before seeing numbers) =========================
+# H-PIVOT-WINS      : P-HEADROOM, P-HEADROOM-BUCKET, P-BANDIT-CEILING, P-ALL-BASELINES, P-PIVOTS-ADD,
+#                     P-EXCESS all hold. First positive Track C result for TUF-E machinery.
+# H-SCORER-NOT-PIVOT: S1 passes P-BANDIT-CEILING but fails P-PIVOTS-ADD. The win belongs to the scorer,
+#                     not to pivots. Must be reported as such; it is NOT support for the pivot claim.
+# H-FIX-ONLY        : B3 passes P-BANDIT-CEILING by itself. The engine bugs were the blocker.
+# H-PARTIAL         : S1 > A2 by ADV_MARGIN but fails another core prediction. Name which one, by how much.
+# H-NOADV           : S1 - A2 < ADV_MARGIN. Honest negative. Do not re-tune LR, L2, gate, seeds or cycles.
+# VOID              : R-ANCHOR fails, a design check fails, or any arm reads the true op (K-HUMAN-DOOR).
+# P-CALIBRATED and the secondary predictions are reported in every outcome; they do not change the verdict.
+#
+# Thresholds (FROZEN now): HEADROOM_MIN = 0.15, ADV_MARGIN = 0.10, EXCESS_MARGIN = 0.05, BSS_MIN = 0.10.
+# Report: every arm's viability mean ± sd over 10 MAIN seeds in ONE table, design checks, R-ANCHOR result,
+#   I-BRIER / I-BAND / I-COVERAGE for every arm that makes probability claims. No number alone.
+# ============================================================================
+
+study: v11b_credit_scorer_calibration
+date_drafted: 2026-12-07
+parent: v11_state_dependent_pivot_vs_bandit  # verdict H-NOADV, stands
+frame: new_mechanisms_named_in_advance_not_retuning_v11
+domain: ArithmeticObservableDomain  # unchanged, observers unchanged
+engine_flags_default_off: [fix_effect, fix_reinforce, scorer]
+arms: [A0_random, A1_noop, A2_best_fixed, A3_bandit_shipped, A4_state_dependent_v11,
+       B1_fix_effect, B2_fix_reinforce, B3_both_fixes, S1_scorer_plus_fixes]
+controls: [C_scorer_only, C_frozen_random]
+main_arm: S1_scorer_plus_fixes
+seeds_main: [100, 101, 102, 103, 104, 105, 106, 107, 108, 109]
+seeds_anchor: [42, 43, 44, 45, 46]  # A3, A4 only; must match poc/v11_results.json
+cycles: 20000
+scorer:
+  model: online_logistic
+  features: one_hot(observer, bucket, action) + action_bias  # 384 + 8
+  lr: 0.05
+  l2: 0.0001
+  init: 0
+  fire_gate: {min_p: 0.5, fire_prob: 0.8}  # copied from v1.1 exact stage, not tuned
+  scorer_only_explore: 0.10
+design_checks:
+  P_HEADROOM: full_state
+  P_HEADROOM_BUCKET: {design_time_seed42: 0.5596, design_time_seed100: 0.5593}
+thresholds:
+  HEADROOM_MIN: 0.15
+  ADV_MARGIN: 0.10
+  EXCESS_MARGIN: 0.05
+  BSS_MIN: 0.10
+instruments: [I_BRIER, I_BAND, I_COVERAGE]
+judgments: [H-PIVOT-WINS, H-SCORER-NOT-PIVOT, H-FIX-ONLY, H-PARTIAL, H-NOADV, VOID]
+red_line: v11_verdict_stands__no_retuning__report_scorer_wins_as_scorer_wins
