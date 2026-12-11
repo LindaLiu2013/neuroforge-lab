@@ -1,0 +1,60 @@
+========================================================================
+v1.1b CREDIT FIXES + SCORER + CALIBRATION   (prereg commit 919dd72)
+========================================================================
+
+[R-ANCHOR] A3/A4 on seeds [42, 43, 44, 45, 46] vs v11_results.json: PASS (all fields identical)
+[P-HEADROOM]        seed 100: 0.6653 (oracle 1.000, best fixed 0.335) -> PASS
+[P-HEADROOM-BUCKET] seed 100: 0.5593 (bucket oracle 0.894, best fixed 0.335, 134 bucket states; design-time value 0.5593) -> PASS
+
+main runs: 10 seeds x 20000 cycles in 269 s
+
+========================================================================
+arm                             viability  fire rate  fire-viable   unique   shared
+A0_random                0.135 ± 0.003          -            -        -        -
+A1_noop                  0.018 ± 0.001          -            -        -        -
+A2_best_fixed            0.337 ± 0.002          -            -        -        -
+A3_bandit                0.314 ± 0.002      0.000            -    0.313    0.664
+A4_state_dependent       0.369 ± 0.026      0.235        1.000    0.368    0.770
+B1_fix_effect            0.377 ± 0.019      0.236        1.000    0.377    0.707
+B2_fix_reinforce         0.338 ± 0.007      0.220        1.000    0.337    0.707
+B3_both_fixes            0.344 ± 0.011      0.220        1.000    0.343    0.605
+S1_scorer_plus_fixes     0.711 ± 0.012      0.722        0.879    0.712    0.377
+C_scorer_only            0.774 ± 0.002      0.899        0.845    0.774    0.432
+C_frozen_random          0.168 ± 0.024      0.800        0.132    0.168    0.431
+(band shares: unique 0.998, shared 0.002)
+
+[I-BRIER] Brier skill score = 1 - Brier / Brier(base rate). Positive = better than the base rate.
+  A3_bandit              pivot   n=  79662 Brier=0.5779 base=0.2227 BSS=-1.595  [unique=-1.5994 shared=-0.3212]
+  A4_state_dependent     pivot   n=  61040 Brier=0.7044 base=0.1674 BSS=-3.2086  [unique=-3.2149 shared=-0.5587]
+  A4_state_dependent     stage   n=  47024 Brier=0.0000 base=0.0000 BSS=None  [unique=None shared=None]
+  B1_fix_effect          pivot   n=  61068 Brier=0.6903 base=0.1813 BSS=-2.8069  [unique=-2.8097 shared=-1.482]
+  B1_fix_effect          stage   n=  47160 Brier=0.0000 base=0.0000 BSS=None  [unique=None shared=None]
+  B2_fix_reinforce       pivot   n=  62543 Brier=0.7893 base=0.1360 BSS=-4.8031  [unique=-4.8123 shared=-1.6957]
+  B2_fix_reinforce       stage   n=  43903 Brier=0.0000 base=0.0000 BSS=None  [unique=None shared=None]
+  B3_both_fixes          pivot   n=  62365 Brier=0.7823 base=0.1456 BSS=-4.3745  [unique=-4.3803 shared=-2.1259]
+  B3_both_fixes          stage   n=  44090 Brier=0.0000 base=0.0000 BSS=None  [unique=None shared=None]
+  S1_scorer_plus_fixes   pivot   n=  22243 Brier=0.6600 base=0.2183 BSS=-2.0238  [unique=-2.0223 shared=-2.4819]
+  S1_scorer_plus_fixes   scorer  n= 200000 Brier=0.1004 base=0.2053 BSS=0.5108  [unique=0.5116 shared=-0.1095]
+  S1_scorer_plus_fixes   stage   n= 144377 Brier=0.0902 base=0.1063 BSS=0.1513  [unique=0.1508 shared=-0.0265]
+  C_scorer_only          scorer  n= 200000 Brier=0.1045 base=0.1752 BSS=0.4032  [unique=0.4036 shared=-0.0668]
+  C_scorer_only          stage   n= 179843 Brier=0.1011 base=0.1308 BSS=0.2271  [unique=0.2264 shared=-0.077]
+
+[PREDICTIONS]
+  P-BANDIT-CEILING  S1 - A2 = +0.374 (>= 0.1)
+  P-ALL-BASELINES   min margin = +0.343
+  P-PIVOTS-ADD      S1 - C-SCORER-ONLY = -0.062 (>= 0.05)
+  P-EXCESS          S1 fire-viable 0.8791093460218884 - rho 0.1317769989193202 = 0.7473323471025681 (>= 0.05)
+  P-CALIBRATED      S1 scorer BSS = 0.5108 (>= 0.1)
+  P-FIX             B3 - A4 = -0.025 (>= 0.05)
+  P-COVERAGE        S1 fire rate 0.722 vs A4 0.235
+    P_BANDIT_CEILING   PASS
+    P_ALL_BASELINES    PASS
+    P_PIVOTS_ADD       FAIL
+    P_EXCESS           PASS
+    P_CALIBRATED       PASS
+    P_FIX              FAIL
+    P_COVERAGE         PASS
+
+  VERDICT: H-SCORER-NOT-PIVOT
+
+  wrote v11b_results.json
