@@ -1,0 +1,20 @@
+{
+  "dataset": "robomimic_lift_ph_v1.5",
+  "sha256": "2067777cb8b532e9263dd09fd6448c41cc31224bb27be4a3b734010ae13eb540",
+  "split": "source train/valid (validation is not a final test)",
+  "train_episodes": 180,
+  "validation_episodes": 20,
+  "train_steps": 8640,
+  "validation_steps": 1026,
+  "features": [
+    "obs.robot0_joint_pos",
+    "obs.robot0_joint_vel",
+    "obs.robot0_gripper_qpos",
+    "obs.robot0_gripper_qvel",
+    "obs.object"
+  ],
+  "ridge_lambda": 1.0,
+  "constant_action_mse": 0.16142374673992624,
+  "linear_action_mse": 0.029722971577235125,
+  "scope": "offline imitation error only; no control, success, skill or TUF-E learning claim"
+}

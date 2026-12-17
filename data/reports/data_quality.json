@@ -1,0 +1,59 @@
+{
+  "files": {
+    "bristol_tactip/tactip.zip": {
+      "bytes": 20822036,
+      "sha256": "07928ea298ce559e2265a3cbf864b8930c5e740c32faa09c64d22676899ca571"
+    },
+    "oakink2/annotation.pkl": {
+      "bytes": 35300459,
+      "sha256": "9fa409fcc29ce5076b73e9eed0129cce5061786e16c6daf98417eea160e5be74"
+    },
+    "oakink2/program.tar": {
+      "bytes": 3594240,
+      "sha256": "67d234e396e8392c95234db5dd84b33163469419aa68117bf1c355ee7319d500"
+    },
+    "robomimic/low_dim_v15.hdf5": {
+      "bytes": 21084088,
+      "sha256": "2067777cb8b532e9263dd09fd6448c41cc31224bb27be4a3b734010ae13eb540"
+    },
+    "sparsh/sphere2_batch_test_slip_forces.pkl": {
+      "bytes": 4360574,
+      "sha256": "8c886c8953bdd92f092f251fa0969d08cafd65fe252c862335aa0bce819122c4"
+    }
+  },
+  "bristol": {
+    "train": {
+      "recordings": 20,
+      "shapes": {
+        "(2000, 127, 2)": 20
+      }
+    },
+    "test": {
+      "recordings": 20,
+      "shapes": {
+        "(2000, 127, 2)": 20
+      }
+    }
+  },
+  "robomimic": {
+    "episodes": 200,
+    "samples": 9666,
+    "train_episodes": 180,
+    "validation_episodes": 20
+  },
+  "oakink2_sample_sequence": "scene_01__A001++seq__62681ca151e80e850ded__2023-04-27-19-15-13",
+  "oakink2_program": [
+    {
+      "start_frame": 1006,
+      "end_frame": 3488,
+      "primitive": "wipe",
+      "interaction_mode": "rh_main"
+    }
+  ],
+  "limitations": [
+    "Bristol files lack verified per-frame labels and timestamps",
+    "RoboMimic train/valid masks are not an untouched test set",
+    "OakInk2 and Sparsh pickle files were not loaded or trained on",
+    "Source commercial rights must be reviewed separately"
+  ]
+}

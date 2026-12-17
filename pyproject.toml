@@ -31,6 +31,8 @@ dependencies = [
 [project.optional-dependencies]
 examples = ["numpy>=1.24"]
 dev = ["pytest>=7.0", "ruff>=0.1"]
+robotics-data = ["scipy>=1.10", "h5py>=3.8"]
+robotics-sim = ["mujoco==3.2.7"]
 
 [tool.setuptools.packages.find]
 include = ["tufe*"]

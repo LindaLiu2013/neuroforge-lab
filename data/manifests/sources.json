@@ -1,0 +1,47 @@
+{
+  "created": "2026-12-15",
+  "sources": {
+    "bristol_tactip": {
+      "url": "https://data.bris.ac.uk/data/dataset/1fbyzhdft4rhp2iyptqfbf2mp4",
+      "local_archive": "data/raw/bristol_tactip/tactip.zip",
+      "license": "Non-Commercial Government Licence for public sector information",
+      "use": "Research only pending legal review; no per-frame slip annotations or timestamps identified.",
+      "status": "downloaded 40 recordings"
+    },
+    "robomimic_lift_ph": {
+      "url": "https://huggingface.co/datasets/robomimic/robomimic_datasets",
+      "local_file": "data/raw/robomimic/low_dim_v15.hdf5",
+      "license": "Specific dataset terms require verification; repository code license does not establish dataset terms",
+      "use": "Offline research evaluation only pending verification; Lift PH is simulated Panda manipulation.",
+      "status": "v1.5 low-dimensional subset downloaded"
+    },
+    "oakink2": {
+      "url": "https://huggingface.co/datasets/kelvin34501/OakInk-v2",
+      "local_files": [
+        "data/raw/oakink2/program.tar",
+        "data/raw/oakink2/annotation.pkl"
+      ],
+      "license": "Dataset card CC BY-SA 4.0; verify all component and downstream model terms separately",
+      "use": "One sequence annotation and program metadata only; referenced annotation pickle is uninspected.",
+      "status": "partial subset downloaded; not a complete training sample"
+    },
+    "sparsh_digit": {
+      "url": "https://huggingface.co/datasets/facebook/digit-force-estimation",
+      "local_file": "data/raw/sparsh/sphere2_batch_test_slip_forces.pkl",
+      "license": "CC BY-NC 4.0 per dataset card",
+      "use": "Research only; single pickle labels file, tactile frames not downloaded or loaded.",
+      "status": "partial subset downloaded"
+    },
+    "dexycb": {
+      "url": "https://dex-ycb.github.io/",
+      "license": "Non-commercial terms require checking against exact version",
+      "status": "not downloaded: proposed 12 GB subject would exhaust available disk"
+    },
+    "mujoco_shadow_hand": {
+      "url": "https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/shadow_hand",
+      "local_directory": "data/raw/models/shadow_hand",
+      "license": "Apache-2.0",
+      "status": "model assets downloaded; MuJoCo 3.2.7 smoke test complete"
+    }
+  }
+}

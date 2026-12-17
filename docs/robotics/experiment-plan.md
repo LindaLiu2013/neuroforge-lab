@@ -1,0 +1,10 @@
+# TUF-E hand experiments: research plan (draft)
+
+These are implementation plans, not completed or registered experiments. Freeze a full versioned protocol including data hashes, group-level splits, hyperparameters, stopping rules, seed count, confidence intervals and quantitative acceptance thresholds before running final comparisons. Record all runs, including negative results. Never substitute a validation set for a held-out test.
+
+- EXP-01 M1: acquire sufficiently many OakInk2 subjects, objects and labeled sequences with verified licensing; split by subject and object before creating windows. Compare majority / persistence, simple window classifier and compact GRU on macro-F1, per-class precision and recall. Existing single sequence is inadequate.
+- EXP-02 M2: obtain verified continuous action intervals and a held-out annotated set; compare persistence/debounce with change-point detection. Use one-to-one matching of boundaries within ±200 ms only when the source frame rate and clocks are verified. Report precision, recall, F1, signed timing errors and false alarms per minute.
+- EXP-03 M3: acquire paired Sparsh tactile observations and labels, verify sample timing and onset definitions, isolate sensor/session/object groups; compare a simple threshold and a sequence model. Report detection separately from prediction, event recall, false alarms per eligible hour and lead times. Bristol sample records pin positions but no validated labels/times were found.
+- EXP-04: implement and version a resettable MuJoCo environment with actual action effects, independent safety guard and matched-seed comparisons to random, no-op, fixed-action, state-blind bandit and suitable BC/RL. Pre-register task success, safety, adaptation and latency measures, plus pivot/consensus/decay/skill ablations. No real hand commands. Offline recordings do not measure interactive learning.
+
+The existing RoboMimic linear action-imitation baseline is exploratory and was run before this plan; it cannot be presented as a preregistered or held-out test result. Follow-up validation must use new independent test data and locked choices.

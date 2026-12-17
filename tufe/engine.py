@@ -146,6 +146,43 @@ class FeasibleSpaceTracker:
         }
 
 
+class OptionScorer:
+    """v1.1b scorer (poc/preregister/v11b_credit_scorer_calibration.yaml, committed 919dd72).
+
+    Online logistic model P(viable | x, a) = sigmoid(w . phi(x, a)), where
+    phi = one-hot over (observer, bucket, action) triples + a per-action bias.
+    Trained on every cycle's (x, chosen a, viable) by log-loss SGD.
+    FROZEN by the pre-registration: lr = 0.05, l2 = 1e-4, w init 0.
+    L2 is applied to the weights active in the update (sparse SGD); no other choice is tuned.
+    Uses only the agent's own observer buckets and viable/non-viable history (K-HUMAN-DOOR).
+    """
+
+    def __init__(self, n_observers: int, n_buckets: int, n_actions: int,
+                 lr: float = 0.05, l2: float = 1e-4):
+        self.w = np.zeros((n_observers, n_buckets, n_actions))
+        self.bias = np.zeros(n_actions)
+        self.lr, self.l2 = lr, l2
+        self.n_buckets = n_buckets
+
+    def _idx(self, buckets: list[str]) -> list[int]:
+        return [min(int(b[1:]), self.n_buckets - 1) for b in buckets]
+
+    def probs(self, buckets: list[str]) -> np.ndarray:
+        idx = self._idx(buckets)
+        z = self.bias.copy()
+        for o, b in enumerate(idx):
+            z += self.w[o, b]
+        return 1.0 / (1.0 + np.exp(-z))
+
+    def update(self, buckets: list[str], action: int, viable: bool) -> None:
+        idx = self._idx(buckets)
+        p = self.probs(buckets)[action]
+        g = p - (1.0 if viable else 0.0)
+        for o, b in enumerate(idx):
+            self.w[o, b, action] -= self.lr * (g + self.l2 * self.w[o, b, action])
+        self.bias[action] -= self.lr * (g + self.l2 * self.bias[action])
+
+
 class TUFEAgent:
     """
     Universal TUF-E Self-Learning Agent.
@@ -160,9 +197,26 @@ class TUFEAgent:
     """
 
     def __init__(self, domain: DomainSpec, seed: int = 42, exact_addressing: bool = False,
-                 address_key_fn=None):
+                 address_key_fn=None, fix_effect: bool = False, fix_reinforce: bool = False,
+                 scorer: bool = False):
         self.domain = domain
         self.rng = np.random.default_rng(seed)
+
+        # v1.1b flags (poc/preregister/v11b_credit_scorer_calibration.yaml, committed 919dd72).
+        # All default OFF; with every flag off the engine is bit-identical to v1.0.
+        #   fix_effect (D2): pivot output = observation of the action's OWN effect, via the
+        #       optional DomainSpec hook effect_observation(result); falls back to v1.0 without it.
+        #   fix_reinforce (D3): reinforce a confirmed pivot only if its action == action_id AND
+        #       its input bucket equals the current bucket of an observer that proposed it.
+        #   scorer: an OptionScorer replaces the exact-address stage of choose_action (same
+        #       position, same gate: max P >= 0.5 -> fire argmax with prob 0.8).
+        self.fix_effect, self.fix_reinforce = fix_effect, fix_reinforce
+        self.use_scorer = scorer
+        self.scorer = (OptionScorer(len(domain.observers()), 16, domain.action_space_size())
+                       if scorer else None)
+        # Read-only instrument (I-BRIER): probability claims about the chosen action this cycle,
+        # as (component, p). Never read on the decision path.
+        self.last_claims: list[tuple[str, float]] = []
 
         # SC-1 state-sufficient causal memory (v1.2 experiment channel)
         self.exact_addressing = exact_addressing
@@ -222,8 +276,17 @@ class TUFEAgent:
         whose viability rate is already established.
         """
         n_actions = self.domain.action_space_size()
+        self.last_claims = []
 
-        if self.exact_addressing and state_key is not None:
+        if self.use_scorer:
+            p = self.scorer.probs(obs_buckets)
+            best = int(np.argmax(p))                     # ties -> lowest action id
+            if p[best] >= 0.5 and self.rng.random() < 0.8:
+                self.exact_fires += 1                    # scorer fires are counted as stage fires
+                self._exact_fire_pending = True
+                self.last_claims.append(('stage', float(p[best])))
+                return best
+        elif self.exact_addressing and state_key is not None:
             rec = self.exact_mem.get(state_key)
             if rec:
                 candidates = [(v / n, aid) for aid, (n, v) in rec.items()
@@ -231,7 +294,9 @@ class TUFEAgent:
                 if candidates and self.rng.random() < 0.8:
                     self.exact_fires += 1
                     self._exact_fire_pending = True
-                    return int(max(candidates)[1])
+                    pick = max(candidates)
+                    self.last_claims.append(('stage', float(pick[0])))
+                    return int(pick[1])
 
         confirmed = self.knowledge.get_confirmed()
 
@@ -249,6 +314,7 @@ class TUFEAgent:
                 best = max(matching, key=lambda x: x[1]['strength'])
                 aid = best[0][1]
                 if isinstance(aid, (int, np.integer)) and 0 <= aid < n_actions:
+                    self.last_claims.append(('pivot', float(min(1.0, max(0.0, best[1]['strength'])))))
                     return int(aid)
 
         # Exploration vs exploitation
@@ -289,7 +355,10 @@ class TUFEAgent:
         self.domain.apply_dissipation()
 
         # Step 5: Re-perceive
-        post_raw = self.domain.observe()
+        if self.fix_effect and hasattr(self.domain, 'effect_observation'):
+            post_raw = self.domain.effect_observation(result)   # the action's own effect (D2)
+        else:
+            post_raw = self.domain.observe()
         post_buckets = []
         for obs_spec in observer_specs:
             raw = post_raw.get(obs_spec.name, None)
@@ -309,6 +378,11 @@ class TUFEAgent:
             rec = self.exact_mem.setdefault(state_key, {})
             n, v = rec.get(action_id, (0, 0))
             rec[action_id] = (n + 1, v + (1 if viable else 0))
+
+        if self.use_scorer:
+            # I-BRIER: the scorer makes a claim about every chosen action (logged before training).
+            self.last_claims.append(('scorer', float(self.scorer.probs(obs_buckets)[action_id])))
+            self.scorer.update(obs_buckets, action_id, viable)
 
         # Step 7: Update knowledge
         # Update preferences based on viability (NOT reward)
@@ -336,8 +410,14 @@ class TUFEAgent:
                 self.knowledge.propose(triplet, obs_spec.name, strength)
 
         # Reinforce confirmed pivots used this cycle
+        cur = {spec.name: obs_buckets[i] for i, spec in enumerate(observer_specs)
+               if i < len(obs_buckets)} if self.fix_reinforce else None
         for pk in list(self.knowledge.confirmed.keys()):
             if isinstance(pk, tuple) and len(pk) >= 3 and pk[1] == action_id:
+                if cur is not None:                      # D3: state-matched reinforcement only
+                    who = self.knowledge.confirmed[pk].get('confirmers', [])
+                    if not any(cur.get(o) == str(pk[0]) for o in who):
+                        continue
                 self.knowledge.reinforce(pk, viable)
 
         # Decay

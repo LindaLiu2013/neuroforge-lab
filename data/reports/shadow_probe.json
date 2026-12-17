@@ -1,0 +1,20 @@
+{
+  "seed": 42,
+  "cycles": 50,
+  "mujoco_version": "3.2.7",
+  "initial_observation": {
+    "joint_mean": 0.5,
+    "object_height": 0.1
+  },
+  "final_observation": {
+    "joint_mean": 0.0,
+    "object_height": -0.06857311622920191
+  },
+  "actions": {
+    "1": 7,
+    "0": 4,
+    "2": 39
+  },
+  "finite_state_cycles": 50,
+  "scope": "API and physics smoke test only; no grasping, safety or learning advantage claim"
+}

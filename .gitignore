@@ -24,3 +24,7 @@ python
 
 # Qoder
 .qoder-cn/
+
+# Robotics datasets and derived outputs (licenses vary by source)
+data/raw/
+data/derived/
