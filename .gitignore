@@ -28,3 +28,4 @@ python
 # Robotics datasets and derived outputs (licenses vary by source)
 data/raw/
 data/derived/
+data/annotations/

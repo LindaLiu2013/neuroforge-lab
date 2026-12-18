@@ -50,7 +50,8 @@ def test_oakink_program_parses_frame_intervals_safely(tmp_path):
         info = tarfile.TarInfo('program/program_info/seq.json')
         info.size = len(payload)
         tar.addfile(info, io.BytesIO(payload))
-    assert read_program(path, 'seq') == [{'start_frame': 10, 'end_frame': 20,
-                                          'primitive': 'wipe', 'interaction_mode': 'rh_main'}]
+    entry, = read_program(path, "seq")
+    assert entry["lh"] is None and entry["primitive"] == "wipe"
+    assert entry["rh"] == {"start_frame": 10, "end_frame": 20, "primitive": None, "objects": None}
     with pytest.raises(ValueError):
         read_program(path, '../seq')

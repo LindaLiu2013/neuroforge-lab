@@ -1,0 +1,50 @@
+{
+  "version": "m1-prep-1",
+  "source": "kelvin34501/OakInk-v2",
+  "revision": "21705616140d726607027e70d58b7837f442ffd8",
+  "access": "Public ungated, card CC BY-SA 4.0. User-requested offline research only. Component rights and redistribution pending review.",
+  "raw_budget_bytes": 2500000000,
+  "target": "hand-state-v1",
+  "classes": [
+    "idle",
+    "approach",
+    "grasp",
+    "hold",
+    "adjust",
+    "release"
+  ],
+  "groups": "whole subjects where verified, separate object connected components, no inferred IDs",
+  "seed": 42,
+  "epochs": 5,
+  "optimizer": "Adam 0.001",
+  "selection": "best validation macro F1, earliest tie",
+  "comparisons": [
+    "majority",
+    "predicted persistence",
+    "frame linear",
+    "GRU 2x64"
+  ],
+  "gate": "Exploratory only. No confirmatory test until independent annotation, group and clock review and a separately preregistered margin and budget.",
+  "downloads": {
+    "program.tar": {
+      "bytes": 3594240,
+      "sha256": "67d234e396e8392c95234db5dd84b33163469419aa68117bf1c355ee7319d500"
+    },
+    "anno_preview/scene_02__A005++seq__1ad80ac24ce6491d2bba__2023-04-20-10-00-01.pkl": {
+      "bytes": 18166796,
+      "sha256": "902a8370cb886f3f9183e45d3212c80badf04dd978801313b14248ed681cf713"
+    },
+    "data/scene_02__A005++seq__1ad80ac24ce6491d2bba__2023-04-20-10-00-01.tar": {
+      "bytes": 1059256320,
+      "sha256": "bf0db99b7fb87a4ba9d381f68bc5e2bb01b972ee37d95f4bede2e8a7c5039a6c"
+    },
+    "anno_preview/scene_03__A007++seq__cde365a9ea4646fefe6f__2023-04-19-10-46-32.pkl": {
+      "bytes": 19712409,
+      "sha256": "f38d6cbf4ae245f9d97029564bd7a837211a347cd1aee97c8417b3c253c5a836"
+    },
+    "data/scene_03__A007++seq__cde365a9ea4646fefe6f__2023-04-19-10-46-32.tar": {
+      "bytes": 1169152000,
+      "sha256": "edb9cab51aa46d3b31304b2b0af477a510331199cf4c3041179921718a43ebed"
+    }
+  }
+}
