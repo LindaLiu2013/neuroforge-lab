@@ -1,5 +1,6 @@
 """Reproduce bounded public research subset. No tokens or archive extraction."""
 
+import argparse
 import json
 import shutil
 import subprocess
@@ -9,7 +10,7 @@ from pathlib import Path
 from .oakink_inventory import digest
 
 
-def fetch(root):
+def fetch(root, *, objects=False):
     protocol = json.loads(Path("data/manifests/m1_protocol.json").read_text())
     repo = protocol["source"]
     rev = protocol["revision"]
@@ -48,6 +49,11 @@ def fetch(root):
         download(f"{api}/tree/{rev}" + ("/" + folder if folder else ""), path, 2000000)
         listing.update({f["path"]: f for f in json.loads(path.read_text())})
     plans = protocol["downloads"]
+    if objects:
+        spec = json.loads(Path("data/manifests/m1_extraction.json").read_text())
+        if spec["source_revision"] != rev:
+            raise ValueError("object metadata revision")
+        plans["object_affordance.tar"] = spec["object_affordance.tar"]
     if sum(r["bytes"] for r in plans.values()) > protocol["raw_budget_bytes"]:
         raise ValueError("budget")
     needed = sum(
@@ -79,4 +85,8 @@ def fetch(root):
 
 
 if __name__ == "__main__":
-    fetch(Path("data/raw/oakink2"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--objects", action="store_true", help="Include object_affordance.tar"
+    )
+    fetch(Path("data/raw/oakink2"), objects=parser.parse_args().objects)

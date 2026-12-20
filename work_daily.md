@@ -6,8 +6,9 @@ Keep only the three most recent UTC dates, newest first. Merge updates for the s
 
 - Built [EXP-01A](docs/robotics/m1-participants.md) and its [reproducible protocol](data/manifests/m1_participants.json). Excluding both pilot recordings left 323 sequences across eight participants. Of these, 208 contain adjacent source primitive changes.
 - Verified that each sequence appears once in testing and once in validation across eight folds. Each fold separates six training participants, one validation participant and one test participant. All folds share object IDs across training and testing.
-- Ran the suite. 18 tests passed and the optional MuJoCo test was skipped. No independent human labels or OakInk2 model scores exist yet.
-- Next, map object parts to parent instances, convert pose data safely and add trajectory overlays. Confirm frame timing and gaps, session boundaries, physical object aliases, pose units and validity flags before formal evaluation.
+- Ran the suite. 21 tests passed and the optional MuJoCo test was skipped. No independent human labels or OakInk2 model scores exist yet.
+- [Mapped object parts and exported pilot poses](docs/robotics/m1-extraction.md). The 102 screened IDs resolve to 71 root instances. The pilot-excluded object split has 125 train, 102 validation and 96 test sequences. Both numeric NPZ exports and calibration data reproduced exactly across runs.
+- Next, add trajectory overlays. Confirm frame timing and gaps, session boundaries, physical object aliases, pose units and validity flags before formal evaluation.
 
 ## 2026-12-19
 

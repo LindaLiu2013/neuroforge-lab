@@ -1,0 +1,14 @@
+{
+  "version": "oakink-numeric-v1",
+  "source_revision": "21705616140d726607027e70d58b7837f442ffd8",
+  "object_affordance.tar": {
+    "bytes": 169963520,
+    "sha256": "0f63134b13f9c5c0db87f14ac11d3624db977d095546eb7ce6fb4f0129c25efd"
+  },
+  "inventory_sha256": "147535551e5f556356167c48da66bc6a38b2709a6a2689f9a8e572050b33e652",
+  "coordinate_system": "MoCap world frame for hand translation and root orientation",
+  "translation_units": null,
+  "tracking_validity": null,
+  "timestamps_ns": null,
+  "provenance": "OakInk2 source estimates only"
+}

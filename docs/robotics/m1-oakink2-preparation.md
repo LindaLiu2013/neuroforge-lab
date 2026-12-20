@@ -15,7 +15,7 @@ All 627 program IDs have both image and preview listings. Image tars alone total
 
 Each image ID appears in the contiguous mocap ID list. All four camera PNG filename lists per recording match exactly. Program bounds fit the mocap ranges. The [official preview](https://github.com/oakink/OakInk2/blob/502a02809b50b7f5d0037f92a1ccd2a479051ad1/src/oakink2_preview/viz/gui.py#L694-L697) and [dataset loader](https://github.com/oakink/OakInk2/blob/502a02809b50b7f5d0037f92a1ccd2a479051ad1/src/oakink2_toolkit/dataset.py#L209-L229) use half-open intervals. These checks establish ID consistency only. Capture-time origin, actual elapsed times, dropped-frame behavior, synchronization error and pose quality remain unresolved. Obtain authoritative clock records or a verified mapping before populating nanoseconds or deriving velocities. Do not multiply by the paper's video period or assume a fixed stride.
 
-The fetcher uses an empty-environment subprocess with resource limits and a Linux seccomp allowlist denying network and file opens before static opcode inspection. It reads only integer ID lists without executing pickle instructions. No pose tensors were deserialized. A separately isolated, verified pose conversion and quality review are still required.
+The fetcher uses an empty-environment subprocess with resource limits and a Linux seccomp allowlist denying network and file opens before static opcode inspection. It reads only integer ID lists without executing pickle instructions. The [subsequent isolated extraction](m1-extraction.md) exported source pose coefficients and camera calibration. Tracking quality still requires independent review.
 
 ## Candidate registry
 
