@@ -3,6 +3,7 @@
 import hashlib
 import itertools
 import json
+import re
 import tarfile
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -12,6 +13,14 @@ import networkx as nx
 from ..adapters.oakink2 import read_member
 
 PARTS = ("train", "validation", "test")
+
+
+def participant(sequence):
+    """OakInk2 issue 24 confirms that the prefix is part of the subject ID."""
+    match = re.fullmatch(r"scene_[0-9]+__([AO][0-9]{3})\+\+seq__[^/]+", sequence)
+    if match is None:
+        raise ValueError(f"unknown OakInk2 sequence format: {sequence}")
+    return match[1]
 
 
 def digest(path):
@@ -157,7 +166,7 @@ def build(root):
             row = rows[seq] = {
                 "entries": len(entries),
                 "objects": objects,
-                "subjects": None,
+                "subjects": [participant(seq)],
                 "sessions": None,
                 "files": {k: files[k] for k in names},
                 "lh": summarize(entries, "lh"),

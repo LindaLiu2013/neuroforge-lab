@@ -1,0 +1,37 @@
+{
+  "id": "EXP-01A-v1",
+  "status": "exploratory metadata only",
+  "source_revision": "21705616140d726607027e70d58b7837f442ffd8",
+  "participant_evidence": "https://github.com/oakink/OakInk2/issues/24#issuecomment-7689738690",
+  "pilot_exclusions": [
+    "scene_02__A005++seq__1ad80ac24ce6491d2bba__2023-04-20-10-00-01",
+    "scene_03__A007++seq__cde365a9ea4646fefe6f__2023-04-19-10-46-32"
+  ],
+  "minimum_program_entries": 3,
+  "participant_order": [
+    "A001",
+    "A002",
+    "A003",
+    "A004",
+    "A005",
+    "A007",
+    "A008",
+    "O001"
+  ],
+  "validation": "next participant cyclically",
+  "training": "all other participants",
+  "target": "hand-state-v1",
+  "primary": "equal-weight mean of held-out participant macro-F1 over the six fixed modes",
+  "controls": [
+    "training majority",
+    "predicted persistence",
+    "linear"
+  ],
+  "candidate": "GRU 2x64",
+  "seed": 42,
+  "epochs": 5,
+  "optimizer": "Adam 0.001",
+  "selection": "earliest maximum validation macro-F1",
+  "uncertainty": "paired participant bootstrap, 10000 replicates, seed 42, percentile 95%, descriptive",
+  "test_gate": "No test inference before independent adjudication, clock and quality review, coverage audit and protocol freeze."
+}

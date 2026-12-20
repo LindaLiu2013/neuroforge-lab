@@ -37,3 +37,6 @@ robotics-sim = ["mujoco==3.2.7"]
 
 [tool.setuptools.packages.find]
 include = ["tufe*"]
+
+[tool.setuptools.package-data]
+"tufe.robotics.annotations" = ["pilot.html"]
