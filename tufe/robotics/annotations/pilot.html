@@ -20,6 +20,11 @@ section,aside{background:#192533;border:1px solid #324152;padding:16px;border-ra
 #overlay small{display:block;margin-top:5px}
 button,input,select{font:inherit;color:inherit;border:1px solid #516477;border-radius:7px;background:#253549;padding:7px;max-width:100%}
 button{cursor:pointer}button:hover{border-color:#74dec6}.action{background:#7be1c6;color:#082922;font-weight:650}button:disabled{opacity:.45}
+#source{overflow-wrap:anywhere}
+#draftBox{padding:10px 0 14px;margin-bottom:14px;border-bottom:1px solid #415166}
+#draftBox small{display:block;margin-top:6px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7be1c6}
+#progress{font-size:13px;color:#bce8df}
 input[type=number]{width:90px}input[type=range],#note,#who{width:100%;accent-color:#7be1c6}
 label{display:block;margin:10px 0}#message{color:#ffd496;min-height:24px}#log{max-height:230px;overflow:auto}
 #log button{margin:3px;font-size:13px}.track{position:relative;background:#0c141d;height:22px;margin:6px 0}.track i{position:absolute;height:100%;border-right:1px solid #192533}
@@ -47,6 +52,11 @@ label{display:block;margin:10px 0}#message{color:#ffd496;min-height:24px}#log{ma
 </section><aside>
 <h2>Record a hand state</h2>
 <label>Reviewer ID <input id="who" autocomplete="off"></label>
+<div id="draftBox">
+<div class="row"><button id="draft">Save draft</button><button id="resume">Resume draft</button></div>
+<input type="file" id="draftFile" hidden accept=".json,application/json">
+<small>Drafts download to this device. Use your own reviewer ID to resume. No automatic saving.</small>
+</div>
 <div class="row"><select id="hand" aria-label="Hand"><option value="lh">Left hand</option><option value="rh">Right hand</option></select>
 <select id="mode" aria-label="Mode"><option value="">Choose state</option></select></div>
 <div class="row"><label>Start <input type="number" id="start"></label><button id="markStart">Use current ID</button></div>
@@ -55,6 +65,7 @@ label{display:block;margin:10px 0}#message{color:#ffd496;min-height:24px}#log{ma
 <label>Rationale or uncertainty <input id="note"></label>
 <div class="row"><button class="action" id="save">Add interval</button><button id="cancel">Clear</button><button id="remove" disabled>Delete</button></div>
 <p role="status" id="message"></p>
+<p id="progress"></p>
 <div id="log"></div>
 <button id="download">Export complete first pass</button>
 <details><summary>Label guide</summary>Idle means visible rest. Approach means directed movement before contact. Grasp establishes control. Hold maintains stable control. Adjust changes position under control. Release relinquishes control. Use unknown for gaps, occlusion or ambiguity. Never infer a mode from task identity.</details>
@@ -156,14 +167,18 @@ $('play').onclick=()=>{if(playing)return pause();if(!ready)return;playing=true;$
 $('prev').onclick=()=>{pause();show(index-1)};
 $('next').onclick=()=>{pause();show(index+1)};
 $('seek').oninput=e=>{pause();show(+e.target.value)};
-for(const key of ['start','end'])$('mark'+key[0].toUpperCase()+key.slice(1)).onclick=()=>{pause();if(ready)$(key).value=frames[index]};
-$('last').onclick=()=>$('end').value=cfg.end;
+for(const key of ['start','end'])$('mark'+key[0].toUpperCase()+key.slice(1)).onclick=()=>{pause();if(ready){$(key).value=frames[index];dirty=true}};
+$('last').onclick=()=>{$('end').value=cfg.end;dirty=true};
 function clearForm(){
  editing=null;$('mode').value='';$('note').value='';$('end').value='';
  $('start').value=rows[$('hand').value].at(-1)?.end_frame??cfg.first;
  $('remove').disabled=true;$('save').textContent='Add interval';
 }
 function render(){
+ $('progress').textContent=hands.map(h=>{
+   const covered=rows[h].reduce((n,r)=>n+r.end_frame-r.start_frame,0);
+   return (h==='lh'?'Left':'Right')+' '+covered+' / '+(cfg.end-cfg.first);
+ }).join('   ·   ');
  $('tracks').replaceChildren();$('log').replaceChildren();
  for(const h of hands){
   const bar=document.createElement('div');bar.className='track';
@@ -192,9 +207,100 @@ $('save').onclick=()=>{
  const rest=rows[hand].filter(r=>r!==editing);
  if(rest.some(r=>r.start_frame<end_frame&&start_frame<r.end_frame))return say('Overlapping interval on this hand.');
  rest.push({hand,start_frame,end_frame,mode,uncertainty:$('note').value.trim()});
- rows[hand]=rest.sort((a,b)=>a.start_frame-b.start_frame);dirty=true;$('who').disabled=true;clearForm();render();say('Saved in this tab only.');
+ rows[hand]=rest.sort((a,b)=>a.start_frame-b.start_frame);dirty=true;$('who').disabled=true;clearForm();render();say('Interval added to timeline. Save a draft before leaving.');
 };
+function downloadJSON(name, value){
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
+ link.download=name;
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+}
+const reviewer=()=>$('who').value.trim();
+const fieldNames=['mode','start','end','note'];
+const draftVersion='oakink2-pilot-draft-v1';
+function draftSnapshot(){
+ return {
+   format:draftVersion,sequence_id:cfg.seq,video_sha256:cfg.video,pose_sha256:cfg.pose,
+   ontology_version:'hand-state-v1',annotator_id:reviewer(),frame_id:frames[index],
+   hand:$('hand').value,intervals:rows,editing:rows[$('hand').value].indexOf(editing),
+   fields:Object.fromEntries(fieldNames.map(k=>[k,$(k).value]))
+ };
+}
+function validateDraft(d){
+ if(d?.format!==draftVersion || d.ontology_version!=='hand-state-v1')
+   throw Error('Select a pilot draft JSON. First-pass exports cannot be resumed.');
+ if(d.sequence_id!==cfg.seq || d.video_sha256!==cfg.video || d.pose_sha256!==cfg.pose)
+   throw Error('This draft belongs to a different recording or source version.');
+ if(!reviewer() || d.annotator_id!==reviewer())throw Error('Reviewer ID does not match this draft.');
+ if(!frames.includes(d.frame_id) || !hands.includes(d.hand))throw Error('Invalid frame or hand.');
+ const clean={};
+ for(const h of hands){
+   const list=d.intervals?.[h];
+   if(!Array.isArray(list))throw Error('Missing hand intervals.');
+   let cursor=cfg.first;
+   clean[h]=list.map(r=>{
+     const {hand,start_frame,end_frame,mode,uncertainty}=r;
+     if(hand!==h || !Number.isInteger(start_frame) || !Number.isInteger(end_frame) ||
+        start_frame<cursor || end_frame<=start_frame || end_frame>cfg.end ||
+        !cfg.modes.includes(mode) || typeof uncertainty!=='string')
+       throw Error('Invalid or overlapping intervals in draft.');
+     cursor=end_frame;
+     return {hand,start_frame,end_frame,mode,uncertainty};
+   });
+ }
+ if(!Number.isInteger(d.editing) || d.editing< -1 || d.editing>=clean[d.hand].length ||
+    !fieldNames.every(k=>typeof d.fields?.[k]==='string') ||
+    !['',...cfg.modes].includes(d.fields.mode) ||
+    !['start','end'].every(k=>d.fields[k]==='' || Number.isFinite(Number(d.fields[k]))))
+   throw Error('Invalid editor state.');
+ return clean;
+}
+$('draft').onclick=()=>{
+ pause();
+ if(!ready || !reviewer())return say('Load the recording and enter a reviewer ID first.');
+ downloadJSON(cfg.seq+'.draft.json',draftSnapshot());
+ dirty=false;
+ say('Draft download requested. Check your Downloads folder before closing.');
+};
+$('resume').onclick=()=>{
+ pause();
+ if(!ready || !reviewer())return say('Load the recording and enter your original reviewer ID first.');
+ $('draftFile').click();
+};
+$('draftFile').onchange=async e=>{
+ const input=e.target, selected=input.files[0];
+ input.value='';
+ if(!selected)return;
+ try{
+   if(selected.size>8*1024*1024)throw Error('Draft exceeds 8 MB.');
+   const d=JSON.parse(await selected.text());
+   const clean=validateDraft(d);
+   if(!ready)throw Error('Load the recording first.');
+   if((dirty || rows.lh.length || rows.rh.length) &&
+      !confirm('Replace the current timeline and editor with this draft?'))return;
+   Object.assign(rows,clean);
+   $('hand').value=d.hand;
+   $('who').disabled=Boolean(rows.lh.length || rows.rh.length);
+   clearForm();
+   for(const key of fieldNames)$(key).value=d.fields[key];
+   if(d.editing>=0){
+     editing=rows[d.hand][d.editing];
+     $('remove').disabled=false;
+     $('save').textContent='Update';
+   }
+   render();
+   dirty=false;
+   say('Draft restored. Review any unfinished interval before exporting.');
+   await show(frames.indexOf(d.frame_id));
+ }catch(err){say('Could not resume. '+err.message)}
+};
+for(const key of fieldNames)$(key).addEventListener('input',()=>{dirty=true});
 $('download').onclick=()=>{
+ pause();
+ if(!ready || !reviewer())return say('Load the recording and enter your ID.');
+ if(editing || $('mode').value || $('note').value || $('end').value)
+   return say('Add, update or clear the pending interval before export.');
  const result={};
  for(const h of hands){
   let cursor=cfg.first;
@@ -203,8 +309,9 @@ $('download').onclick=()=>{
   result[h]=rows[h].map(r=>({...r,sequence_id:cfg.seq,annotator_id:$('who').value.trim(),ontology_version:'hand-state-v1',review_status:'pilot_first_pass',provenance:'human',video_sha256:cfg.video,pose_sha256:cfg.pose}));
  }
  if(!confirm('Confirm these are your own first-pass observations. They remain unreviewed pilot labels.'))return;
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
- a.download=cfg.seq+'.pilot.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);dirty=false;
+ downloadJSON(cfg.seq+'.pilot.json',result);
+ dirty=false;
+ say('First-pass export requested. Keep a separate draft if you plan to resume.');
 };
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}};
 clearForm();render();
