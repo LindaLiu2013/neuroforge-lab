@@ -9,8 +9,15 @@ header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justi
 h1,h2,p{margin:5px 0 12px}h1{font-size:22px}h2{font-size:17px}small,summary{color:#99b5ca}
 main{display:grid;grid-template-columns:2fr 1fr;gap:20px;margin-top:18px}
 section,aside{background:#192533;border:1px solid #324152;padding:16px;border-radius:14px;min-width:0}
-#grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;aspect-ratio:16/10;background:#0a1018}
-img{width:100%;height:100%;object-fit:contain;min-height:0;cursor:zoom-in}#grid.zoom img{display:none}#grid.zoom img.big{display:block;grid-area:1/1/3/3;cursor:zoom-out}
+#grid{display:grid;grid-template:repeat(2,1fr)/repeat(2,1fr);gap:5px;aspect-ratio:16/10;background:#0a1018}
+.camera{position:relative;min-height:0;min-width:0;overflow:hidden}
+.camera img,.camera canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.camera img{cursor:zoom-in}.camera canvas,.camera span{pointer-events:none}
+.camera span{position:absolute;top:3px;left:4px;padding:2px 6px;border-radius:4px;color:#fff;background:#081320ce;font-size:12px;text-transform:capitalize}
+#grid.zoom .camera{display:none}#grid.zoom .big{display:block;grid-area:1/1/3/3}#grid.zoom img{cursor:zoom-out}
+#overlay{margin:12px 0;border-block:1px solid #324152;padding:8px 0}
+#overlay label{margin:0}#overlay input{accent-color:currentColor}
+#overlay small{display:block;margin-top:5px}
 button,input,select{font:inherit;color:inherit;border:1px solid #516477;border-radius:7px;background:#253549;padding:7px;max-width:100%}
 button{cursor:pointer}button:hover{border-color:#74dec6}.action{background:#7be1c6;color:#082922;font-weight:650}button:disabled{opacity:.45}
 input[type=number]{width:90px}input[type=range],#note,#who{width:100%;accent-color:#7be1c6}
@@ -23,12 +30,20 @@ label{display:block;margin:10px 0}#message{color:#ffd496;min-height:24px}#log{ma
 <input type="file" id="archive" accept=".tar" aria-label="Matching camera archive">
 <main><section>
 <div id="grid"></div>
+<div id="overlay" hidden>
+<div class="row"><strong>Wrist trails</strong>
+<label style="color:#49f5df"><input type="checkbox" id="lh"> Left</label>
+<label style="color:#ffae55"><input type="checkbox" id="rh"> Right</label>
+<select id="length" aria-label="Trail history"><option value="0">Current only</option><option value="8">8 prior images</option><option value="16" selected>16 prior images</option><option value="24">24 prior images</option></select></div>
+<small>Source MANO estimates · Tracking accuracy and units unverified. Mark uncertain spans unknown.</small>
+</div>
+<small id="unavailable">Video only · No numeric pose export available.</small>
 <input id="seek" type="range" min="0" value="0" aria-label="Image index">
 <div class="row"><button id="prev">←</button><button id="play">Play</button><button id="next">→</button>
 <strong id="position"></strong></div>
 <p><small>Click a camera to enlarge it. Playback follows image order at review speed.</small></p>
 <div id="tracks"></div>
-<small>Trajectory unavailable pending verified pose conversion.</small>
+
 </section><aside>
 <h2>Record a hand state</h2>
 <label>Reviewer ID <input id="who" autocomplete="off"></label>
@@ -54,15 +69,67 @@ $('source').textContent='Choose '+cfg.seq+'.tar';
 $('bounds').textContent='Use ['+cfg.first+', '+cfg.end+') source IDs. Start included, end excluded. Mark unobserved spans unknown.';
 $('seek').max=frames.length-1;
 for(const mode of cfg.modes)$('mode').add(new Option(mode,mode));
+const ink={lh:'#49f5df',rh:'#ffae55'};
+$('overlay').hidden=!cfg.trails;
+$('unavailable').hidden=!!cfg.trails;
 const images=cfg.views.map((_,i)=>{
- const img=new Image(); img.alt='Camera '+(i+1);
- img.onclick=()=>{img.classList.toggle('big');$('grid').classList.toggle('zoom')};
- $('grid').append(img);return img;
+ const panel=document.createElement('div');
+ panel.className='camera';
+ const img=new Image(), layer=document.createElement('canvas'), caption=document.createElement('span');
+ img.alt=cfg.trails?.[i].name || 'Camera '+(i+1);
+ caption.textContent=img.alt;
+ layer.setAttribute('aria-hidden','true');
+ img.onclick=()=>{panel.classList.toggle('big');$('grid').classList.toggle('zoom')};
+ panel.append(img,layer,caption);
+ $('grid').append(panel);
+ return img;
 });
+function drawHand(ctx,points,h){
+ const {width,height}=ctx.canvas;
+ const visible=([x,y])=>x>=0 && x<width && y>=0 && y<height;
+ const path=points.slice(-1-Number($('length').value));
+ if(!path.length || !visible(path.at(-1)))return;
+ const color=ink[h];
+ ctx.save();
+ ctx.lineCap='round';
+ ctx.shadowColor='#06101e';
+ ctx.shadowBlur=3;
+ ctx.strokeStyle=color;
+ ctx.lineWidth=4;
+ for(let j=1;j<path.length;j++){
+   if(!visible(path[j-1]) || !visible(path[j]))continue;
+   ctx.globalAlpha=.2+.8*j/(path.length-1);
+   ctx.beginPath();ctx.moveTo(...path[j-1]);ctx.lineTo(...path[j]);ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+ const [x,y]=path.at(-1);
+ ctx.beginPath();ctx.arc(x,y,8,0,2*Math.PI);
+ ctx.lineWidth=6;ctx.strokeStyle='#071924';ctx.stroke();
+ ctx.lineWidth=3;ctx.strokeStyle=color;ctx.stroke();
+ ctx.font='bold 20px system-ui';
+ const label=h==='lh'?'L':'R', dx=x<width-36?x+13:x-28, dy=y<24?y+19:y-8;
+ ctx.strokeStyle='#071924';ctx.strokeText(label,dx,dy);
+ ctx.fillStyle=color;ctx.fillText(label,dx,dy);
+ ctx.restore();
+}
+function redraw(){
+ images.forEach((img,i)=>{
+   const layer=img.nextElementSibling;
+   layer.hidden=true;
+   if(!ready || !cfg.trails)return;
+   layer.width=img.naturalWidth;layer.height=img.naturalHeight;
+   const ctx=layer.getContext('2d');
+   for(const hand of hands){
+     if($(hand).checked)drawHand(ctx,cfg.trails[i][hand][index],hand);
+   }
+   layer.hidden=false;
+ });
+}
+for(const input of $('overlay').querySelectorAll('input,select'))input.onchange=redraw;
 function pause(){playing=false;$('play').textContent='Play'}
 async function show(i){
  const token=++generation;
- ready=false;index=Math.min(frames.length-1,Math.max(0,i));$('seek').value=index;
+ ready=false;redraw();index=Math.min(frames.length-1,Math.max(0,i));$('seek').value=index;
  const id=frames[index];$('position').textContent='Loading ID '+id;
  if(!file)return;
  try{
@@ -75,13 +142,13 @@ async function show(i){
  if(token!==generation)return;
  await Promise.all(images.map((img,j)=>{URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(blobs[j]);return img.decode()}));
  if(token!==generation)return;
- ready=true;$('position').textContent='ID '+id+'  ·  Image '+(index+1)+' / '+frames.length;
+ ready=true;redraw();$('position').textContent='ID '+id+'  ·  Image '+(index+1)+' / '+frames.length;
  if(index===frames.length-1)pause();
  if(playing)setTimeout(()=>{if(playing&&generation===token)show(index+1)},150);
  }catch(e){if(token===generation){pause();say(e.message);$('position').textContent='Unavailable';images.forEach(img=>img.removeAttribute('src'))}}
 }
 $('archive').onchange=e=>{
- pause();generation++;ready=false;file=e.target.files[0];
+ pause();generation++;ready=false;redraw();file=e.target.files[0];
  if(!file||file.size!==cfg.bytes){file=null;images.forEach(img=>img.removeAttribute('src'));say('Choose the matching tar file.');return}
  say('');show(0);
 };
